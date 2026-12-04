@@ -35,11 +35,18 @@ src/app/            páginas: / (números), /entrar/, /usuarios/, /baralhos/ (+ 
 src/app/Painel.tsx  menu lateral, "Pular para o conteúdo" e sessão; sem sessão de admin, manda para /entrar/.
                     registrarSaida(): página com mudanças sem salvar pergunta antes de o menu trocar de página
 src/app/ErroCarregar.tsx  falha ao carregar + "Tentar de novo" (erro de ação fica à parte, só com a mensagem)
+src/app/Confirmar.tsx     useConfirmar(): pergunta em <dialog> (excluir, admin, sair sem salvar, remover ficha)
+src/app/Logo.tsx          marca do CardVoz
 src/lib/api.ts      sessão e chamadas à API; sair numa aba sai em todas
 src/lib/texto.ts    plural() e mensagemDeErro(), usados por todas as telas
+src/lib/aviso.ts    aviso que precisa aparecer na página seguinte ("... salvo, com 12 fichas.")
 src/lib/google.ts   entrar com Google (authorization code + PKCE, igual ao site)
-src/lib/colarFichas.mjs  leitor de "Colar várias fichas" (npm test)
+src/lib/colarFichas.mjs  leitor de "Colar várias fichas": lista, planilha ou JSON exportado pelo site (npm test)
 ```
+
+- **Editor de baralho:** o que foi escrito e não salvo fica num rascunho por baralho no `sessionStorage` (`cardvoz-admin.rascunho.<id|novo>`) e volta ao reabrir o editor na mesma aba. Cobre o Voltar do navegador, a sessão que terminou e o sair em outra aba, que o "Sair sem salvar?" não pega. Salvar e "Sair sem salvar" apagam o rascunho. Os limites da API (1000 fichas, 5000 caracteres por pergunta ou resposta) são conferidos antes de enviar, para o erro apontar a ficha.
+- **Listas em colunas pela largura da lista** (`@container` em `.tabela`), e não da janela: com o menu lateral, a de usuários só cabe em colunas bem depois da de baralhos. Coluna nova numa lista: refaça a conta do ponto de quebra.
+- **Aviso de ação** (`main > .erro`, `main > .sucesso`) fica fixo no topo ao rolar: quem toca num botão no fim da lista precisa ver o resultado.
 
 ## 4. Convenções
 
@@ -61,4 +68,4 @@ Estas regras vieram de conversas da equipe com assistentes de IA e valem para to
   - **Mudança que depende de outra:** um PR por repositório, na ordem **banco → API → site → painel**, e cada PR diz do que depende.
   - **Ao terminar** (resposta de um agente de IA, mensagem no grupo ou descrição do PR), informe sempre, no mesmo formato: (1) o que foi enviado, com repositório e branch; (2) os links dos PRs, numerados na ordem de merge; (3) o que cada merge publica; (4) o que precisa ser configurado ou feito à mão (migration, variáveis de ambiente, Google Cloud, Render). Sem a ferramenta `gh`, o link do PR é `https://github.com/<dono>/<repo>/compare/main...<branch>?expand=1` (dá para preencher `&title=` e `&body=`). A pessoa não deve precisar perguntar o que foi feito.
 - **Problemas** viram issue no GitHub do repositório certo. O commit que corrige cita a issue (`Closes #10`).
-- **Histórico (nov/2026):** entrar com Google no painel, idioma das fichas nos baralhos compartilhados e passe do site (0.2.0: "Abrir painel Admin" no Perfil entra sem login; `readAdminPass`/`loginWithAdminPass` em `src/lib/api.ts`). Visual refeito na 0.3.0 (painel mais denso; números de estudo com barras; usuários e baralhos em listas com colunas; "Adicionar ficha" depois da última ficha).
+- **Histórico (nov/2026):** entrar com Google no painel, idioma das fichas nos baralhos compartilhados e passe do site (0.2.0: "Abrir painel Admin" no Perfil entra sem login; `readAdminPass`/`loginWithAdminPass` em `src/lib/api.ts`). Visual refeito na 0.3.0 (painel mais denso; números de estudo com barras; usuários e baralhos em listas com colunas; "Adicionar ficha" depois da última ficha). Revisão geral de dez/2026, ainda na 0.3.0: rascunho do editor, limites conferidos antes de enviar, confirmação ao remover ficha com texto, "Colar várias fichas" aceitando o JSON do site, "e-mail não confirmado" na lista de usuários (a API devolve `emailConfirmed`), listas em colunas pela largura da lista, aviso de ação fixo no topo, Ctrl+clique no menu abrindo outra aba e passe que falha caindo na sessão salva.

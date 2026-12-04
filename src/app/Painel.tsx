@@ -75,7 +75,11 @@ export function Painel({ children }: { children: React.ReactNode }) {
       depois();
     }
   };
-  const irPara = (href: string) => (e: React.MouseEvent) => sairPara(e, () => router.push(href));
+  const irPara = (href: string) => (e: React.MouseEvent) => {
+    // Ctrl/Cmd/Shift+clique abre em outra aba: esta fica onde está
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    return sairPara(e, () => router.push(href));
+  };
 
   const check = useCallback(() => {
     setError("");

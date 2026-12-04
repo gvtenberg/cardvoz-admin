@@ -174,7 +174,11 @@ export default function UsuariosPage() {
                         {sou && " (você)"}
                         {u.isAdmin && <span className="selo selo-admin">Admin</span>}
                       </h2>
-                      <p className="linha-sub">{u.email}</p>
+                      <p className="linha-sub">
+                        {u.email}
+                        {/* Explica o "não consigo entrar com o Google": a API só junta as contas com o e-mail confirmado */}
+                        {u.emailConfirmed === false && " · e-mail não confirmado"}
+                      </p>
                     </div>
                   </div>
                   <p className="selos">

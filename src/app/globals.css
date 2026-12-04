@@ -588,6 +588,23 @@ button.icone:hover {
   border-left: 3px solid currentColor;
 }
 
+/* Resultado de uma ação (salvar, excluir, tornar admin): fica à vista mesmo com a
+   página rolada até o fim da lista, onde está o botão que a pessoa tocou */
+main > .erro,
+main > .sucesso {
+  position: sticky;
+  top: 4.25rem;
+  z-index: 5;
+  box-shadow: var(--shadow-sm);
+}
+
+@media (min-width: 960px) {
+  main > .erro,
+  main > .sucesso {
+    top: 0.75rem;
+  }
+}
+
 .erro {
   color: var(--danger);
   background: var(--danger-soft);
@@ -897,6 +914,7 @@ select:focus-visible {
   padding: 0;
   gap: 0;
   overflow: hidden;
+  container-type: inline-size;
 }
 
 .tabela-topo {
@@ -996,28 +1014,21 @@ select:focus-visible {
   gap: 0.25rem;
 }
 
-/* Computador: colunas alinhadas, com os nomes das colunas no topo */
-@media (min-width: 768px) {
-  .tabela-cabeca,
-  .linha {
+/* Colunas alinhadas, com os nomes das colunas no topo. Vale pela largura da lista, e
+   não da janela: com o menu lateral aberto, a de usuários (mais colunas) só cabe bem
+   depois da de baralhos. Abaixo disso, cada lista segue no formato do celular */
+@container (min-width: 44rem) {
+  .tabela-baralhos .tabela-cabeca,
+  .tabela-baralhos .linha {
     display: grid;
+    grid-template-columns: minmax(0, 1fr) 6rem 8rem 10rem;
     align-items: center;
     gap: 1rem;
     padding-left: 1.25rem;
     padding-right: 1.25rem;
   }
 
-  .tabela-pessoas .tabela-cabeca,
-  .tabela-pessoas .linha {
-    grid-template-columns: minmax(0, 1fr) 8rem 6rem 7rem 13rem;
-  }
-
-  .tabela-baralhos .tabela-cabeca,
-  .tabela-baralhos .linha {
-    grid-template-columns: minmax(0, 1fr) 6rem 8rem 10rem;
-  }
-
-  .tabela-cabeca {
+  .tabela-baralhos .tabela-cabeca {
     padding-top: 0.5rem;
     padding-bottom: 0.5rem;
     color: var(--muted);
@@ -1027,21 +1038,66 @@ select:focus-visible {
     font-weight: 600;
   }
 
-  .tabela-topo {
+  .tabela-baralhos .tabela-topo {
     padding: 0.75rem 1.25rem;
   }
 
-  .linha:hover {
+  .tabela-baralhos .linha:hover {
     background: var(--surface-2);
   }
 
-  .linha-acoes {
+  .tabela-baralhos .linha-acoes {
     justify-content: flex-end;
     flex-wrap: nowrap;
   }
 
   /* O nome da coluna já diz o que é o dado: o rótulo fica só para o leitor de tela */
-  .rotulo-celular {
+  .tabela-baralhos .rotulo-celular {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+@container (min-width: 56rem) {
+  .tabela-pessoas .tabela-cabeca,
+  .tabela-pessoas .linha {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 8rem 6rem 7rem 13rem;
+    align-items: center;
+    gap: 1rem;
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+
+  .tabela-pessoas .tabela-cabeca {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    color: var(--muted);
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .tabela-pessoas .tabela-topo {
+    padding: 0.75rem 1.25rem;
+  }
+
+  .tabela-pessoas .linha:hover {
+    background: var(--surface-2);
+  }
+
+  .tabela-pessoas .linha-acoes {
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+
+  /* O nome da coluna já diz o que é o dado: o rótulo fica só para o leitor de tela */
+  .tabela-pessoas .rotulo-celular {
     position: absolute;
     width: 1px;
     height: 1px;

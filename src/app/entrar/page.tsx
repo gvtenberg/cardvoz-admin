@@ -39,7 +39,15 @@ export default function EntrarPage() {
           setUser(user);
           router.replace("/");
         })
-        .catch((err) => {
+        .catch(async (err) => {
+          // O passe não valeu (venceu ou a API reiniciou): se este navegador já tem
+          // sessão de admin, entra com ela, como quem abre o painel pelo endereço
+          const salva = await restoreSession().catch(() => null);
+          if (salva) {
+            setUser(salva);
+            router.replace("/");
+            return;
+          }
           setError(err instanceof ApiError ? err.message : "Não foi possível abrir o painel. Entre com a sua conta.");
           setSending(false);
         })
