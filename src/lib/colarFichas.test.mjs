@@ -29,3 +29,28 @@ test("sem TAB, separa no primeiro ; ou | da linha", () => {
     { question: "TAB", answer: "vem; antes" },
   ]);
 });
+
+test("aceita o JSON exportado pelo site (objeto com fichas ou lista)", () => {
+  const exportado = JSON.stringify({
+    titulo: "Biologia",
+    fichas: [
+      { pergunta: "O que é DNA?", resposta: "Ácido\ndesoxirribonucleico", acertos: 3 },
+      { pergunta: "Sem resposta" },
+    ],
+  });
+  assert.deepEqual(colarFichas(exportado), {
+    fichas: [{ question: "O que é DNA?", answer: "Ácido\ndesoxirribonucleico" }],
+    ignoradas: 1,
+  });
+  assert.deepEqual(colarFichas('[{"question":"a","answer":"b"}]'), {
+    fichas: [{ question: "a", answer: "b" }],
+    ignoradas: 0,
+  });
+});
+
+test("texto que começa com colchete e não é JSON segue como lista de linhas", () => {
+  assert.deepEqual(colarFichas("[1] O que é DNA?; Ácido"), {
+    fichas: [{ question: "[1] O que é DNA?", answer: "Ácido" }],
+    ignoradas: 0,
+  });
+});

@@ -36,6 +36,8 @@ export interface AdminUser {
   isAdmin: boolean;
   hasPassword: boolean;
   hasGoogle: boolean;
+  /** Ausente na API anterior a dez/2026 */
+  emailConfirmed?: boolean;
   deckCount: number;
   createdAt: string;
 }

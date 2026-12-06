@@ -12,6 +12,18 @@ import { useConfirmar } from "../../Confirmar";
 import { useSession } from "../../Painel";
 
 const EMPTY: CardInput = { question: "", answer: "" };
+// Mesmos limites da API (SharedDeckDto e SharedCardDto): conferidos aqui para o erro
+// apontar a ficha, em vez de um 400 que não diz qual das fichas passou
+const MAX_FICHAS = 1000;
+const MAX_TEXTO = 5000;
+
+interface Conteudo {
+  title: string;
+  description: string;
+  questionLanguage: string;
+  answerLanguage: string;
+  cards: CardInput[];
+}
 
 function Voltar({ onClick }: { onClick?: (e: React.MouseEvent) => void }) {
   return (
@@ -82,6 +94,31 @@ function EditarContent() {
     JSON.stringify({ title: "", description: "", questionLanguage: "", answerLanguage: "", cards: [EMPTY] })
   );
 
+  // Mudanças sem salvar ficam guardadas nesta aba e voltam se a pessoa sair sem querer
+  // (Voltar do navegador, sessão que terminou, sair em outra aba, recarregar)
+  const chaveRascunho = `cardvoz-admin.rascunho.${id ?? "novo"}`;
+  const limparRascunho = useCallback(() => {
+    try {
+      sessionStorage.removeItem(chaveRascunho);
+    } catch {}
+  }, [chaveRascunho]);
+  const recuperarRascunho = useCallback(() => {
+    try {
+      const guardado = sessionStorage.getItem(chaveRascunho);
+      if (!guardado || guardado === salvo.current) return;
+      const rascunho: Conteudo = JSON.parse(guardado);
+      if (!Array.isArray(rascunho.cards) || rascunho.cards.length === 0) return;
+      setTitle(rascunho.title ?? "");
+      setDescription(rascunho.description ?? "");
+      setQuestionLanguage(rascunho.questionLanguage ?? "");
+      setAnswerLanguage(rascunho.answerLanguage ?? "");
+      setCards(rascunho.cards);
+      setStatus("Recuperamos o que você tinha escrito e não salvou. Para descartar, use Cancelar.");
+    } catch {
+      // armazenamento bloqueado ou rascunho ilegível: abre sem ele
+    }
+  }, [chaveRascunho]);
+
   const load = useCallback(() => {
     if (!id) return;
     setLoading(true);
@@ -102,15 +139,21 @@ function EditarContent() {
         setQuestionLanguage(loaded.questionLanguage);
         setAnswerLanguage(loaded.answerLanguage);
         setCards(loaded.cards);
+        recuperarRascunho();
       })
       .catch((e) => {
         if (e instanceof ApiError && e.status === 404) setNotFound(true);
         else setLoadError(mensagemDeErro(e, "Não foi possível carregar o baralho."));
       })
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, recuperarRascunho]);
 
   useEffect(load, [load]);
+
+  // Baralho novo não carrega nada: só confere se ficou um rascunho
+  useEffect(() => {
+    if (!id) recuperarRascunho();
+  }, [id, recuperarRascunho]);
 
   useEffect(() => {
     if (focusAfterRender.current) {
@@ -119,7 +162,19 @@ function EditarContent() {
     }
   }, [cards]);
 
-  const dirty = !loading && JSON.stringify({ title, description, questionLanguage, answerLanguage, cards }) !== salvo.current;
+  const atual = JSON.stringify({ title, description, questionLanguage, answerLanguage, cards } satisfies Conteudo);
+  const dirty = !loading && atual !== salvo.current;
+
+  // Depois do efeito acima: no baralho novo, o rascunho é lido antes de ser regravado
+  useEffect(() => {
+    if (loading) return;
+    try {
+      if (dirty) sessionStorage.setItem(chaveRascunho, atual);
+      else sessionStorage.removeItem(chaveRascunho);
+    } catch {
+      // armazenamento cheio ou bloqueado: segue sem rascunho
+    }
+  }, [loading, dirty, atual, chaveRascunho]);
 
   // Fechar a aba ou recarregar com mudanças: o navegador pergunta antes
   useEffect(() => {
@@ -129,18 +184,18 @@ function EditarContent() {
     return () => window.removeEventListener("beforeunload", avisar);
   }, [dirty]);
 
-  const podeSair = useCallback(
-    async () =>
-      !dirty ||
-      confirmar({
-        titulo: "Sair sem salvar?",
-        mensagem: "As mudanças neste baralho serão perdidas.",
-        confirmar: "Sair sem salvar",
-        cancelar: "Continuar editando",
-        perigo: true,
-      }),
-    [dirty, confirmar]
-  );
+  const podeSair = useCallback(async () => {
+    if (!dirty) return true;
+    const sai = await confirmar({
+      titulo: "Sair sem salvar?",
+      mensagem: "As mudanças neste baralho serão perdidas.",
+      confirmar: "Sair sem salvar",
+      cancelar: "Continuar editando",
+      perigo: true,
+    });
+    if (sai) limparRascunho();
+    return sai;
+  }, [dirty, confirmar, limparRascunho]);
 
   // O menu lateral também pergunta antes de sair com mudanças
   useEffect(() => {
@@ -149,6 +204,8 @@ function EditarContent() {
   }, [dirty, podeSair, registrarSaida]);
 
   const sair = async (e?: React.MouseEvent) => {
+    // Ctrl/Cmd/Shift+clique abre a lista em outra aba: esta continua no editor
+    if (e && (e.metaKey || e.ctrlKey || e.shiftKey)) return;
     e?.preventDefault();
     if (await podeSair()) router.push("/baralhos/");
   };
@@ -164,7 +221,20 @@ function EditarContent() {
   };
 
   // O botão some junto com a ficha: o foco vai para a ficha que ficou no lugar (ou a anterior)
-  const removeCard = (index: number) => {
+  const removeCard = async (index: number) => {
+    const { question, answer } = cards[index];
+    // Ficha com texto não tem como desfazer: pergunta antes
+    if (
+      (question.trim() || answer.trim()) &&
+      !(await confirmar({
+        titulo: `Remover a ficha ${index + 1}?`,
+        mensagem: "A pergunta e a resposta desta ficha serão apagadas.",
+        confirmar: "Remover ficha",
+        cancelar: "Cancelar",
+        perigo: true,
+      }))
+    )
+      return;
     setProblema(null);
     focusAfterRender.current = `ficha-${Math.min(index, cards.length - 2)}-pergunta`;
     setCards((current) => current.filter((_, i) => i !== index));
@@ -200,9 +270,23 @@ function EditarContent() {
       const falta = cards[incomplete].question.trim() ? "resposta" : "pergunta";
       found = { campo: `ficha-${incomplete}-${falta}`, mensagem: `Escreva a ${falta} da ficha ${incomplete + 1}.` };
     }
+    const longa = cards.findIndex((c) => c.question.length > MAX_TEXTO || c.answer.length > MAX_TEXTO);
+    if (!found && longa >= 0) {
+      const parte = cards[longa].question.length > MAX_TEXTO ? "pergunta" : "resposta";
+      found = {
+        campo: `ficha-${longa}-${parte}`,
+        mensagem: `A ${parte} da ficha ${longa + 1} passou de ${MAX_TEXTO} caracteres. Encurte o texto.`,
+      };
+    }
     if (found) {
       setProblema(found);
       document.getElementById(found.campo)?.focus();
+      return;
+    }
+    if (filled.length > MAX_FICHAS) {
+      setError(
+        `Este baralho tem ${filled.length} fichas, e o máximo é ${MAX_FICHAS}. Remova ${filled.length - MAX_FICHAS} ou divida em dois baralhos.`
+      );
       return;
     }
 
@@ -216,7 +300,8 @@ function EditarContent() {
         answerLanguage,
         cards: filled,
       });
-      salvo.current = JSON.stringify({ title, description, questionLanguage, answerLanguage, cards });
+      salvo.current = atual;
+      limparRascunho();
       guardarAviso(`“${title.trim()}” salvo, com ${plural(filled.length, "ficha", "fichas")}.`);
       router.push("/baralhos/");
     } catch (err) {
@@ -291,82 +376,83 @@ function EditarContent() {
       <form onSubmit={handleSubmit} noValidate className="pilha">
         <section className="cartao" aria-labelledby="info-titulo">
           <h2 id="info-titulo">Informações</h2>
-          <label className="campo">
-            Título
-            <input
-              id="titulo"
-              value={title}
-              maxLength={200}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                if (problema?.campo === "titulo") setProblema(null);
-              }}
-              {...erroDe("titulo")}
-            />
-            {mensagemDe("titulo")}
-          </label>
-          <label className="campo">
-            <span>
-              Descrição <span className="dica">(opcional)</span>
-            </span>
-            <textarea
-              rows={2}
-              value={description}
-              maxLength={1000}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </label>
-          <label className="campo">
-            Idioma das perguntas
-            <select value={questionLanguage} onChange={(e) => setQuestionLanguage(e.target.value)}>
-              {IDIOMAS.map((l) => (
-                <option key={l.value} value={l.value}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="campo">
-            Idioma das respostas
-            <select value={answerLanguage} onChange={(e) => setAnswerLanguage(e.target.value)}>
-              {IDIOMAS.map((l) => (
-                <option key={l.value} value={l.value}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="campos">
+            <label className="campo campo-inteiro">
+              Título
+              <input
+                id="titulo"
+                value={title}
+                maxLength={200}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  if (problema?.campo === "titulo") setProblema(null);
+                }}
+                {...erroDe("titulo")}
+              />
+              {mensagemDe("titulo")}
+            </label>
+            <label className="campo campo-inteiro">
+              <span>
+                Descrição <span className="dica">(opcional)</span>
+              </span>
+              <textarea
+                rows={2}
+                value={description}
+                maxLength={1000}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </label>
+            <label className="campo">
+              Idioma das perguntas
+              <select value={questionLanguage} onChange={(e) => setQuestionLanguage(e.target.value)}>
+                {IDIOMAS.map((l) => (
+                  <option key={l.value} value={l.value}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="campo">
+              Idioma das respostas
+              <select value={answerLanguage} onChange={(e) => setAnswerLanguage(e.target.value)}>
+                {IDIOMAS.map((l) => (
+                  <option key={l.value} value={l.value}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </section>
 
         <section aria-labelledby="fichas-titulo" className="pilha">
           <div className="cabecalho">
-            <h2 id="fichas-titulo">Fichas ({cards.length})</h2>
-            <div className="acoes">
-              <button type="button" className="secundario" onClick={() => colarRef.current?.showModal()}>
-                Colar várias fichas
-              </button>
-              <button type="button" className="secundario" onClick={addCard}>
-                Adicionar ficha
-              </button>
-            </div>
+            <h2 id="fichas-titulo">
+              Fichas<span className="contagem">{cards.length}</span>
+            </h2>
+            <button type="button" className="secundario" onClick={() => colarRef.current?.showModal()}>
+              Colar várias fichas
+            </button>
           </div>
 
-          <ol className="fichas">
+          <ol className="cartao fichas">
+            {/* Só visual: no computador, os nomes das colunas ficam no topo da lista */}
+            <li className="fichas-cabeca" aria-hidden="true">
+              <span>Nº</span>
+              <div>
+                <span>Pergunta</span>
+                <span>Resposta</span>
+              </div>
+            </li>
             {cards.map((card, i) => (
-              <li key={i} className="cartao">
-                <div className="ficha-topo">
-                  <h3 id={`ficha-${i}-titulo`} className="ficha-numero">
-                    Ficha {i + 1}
-                  </h3>
-                  {cards.length > 1 && (
-                    <button type="button" className="texto perigo-texto" onClick={() => removeCard(i)}>
-                      Remover ficha {i + 1}
-                    </button>
-                  )}
-                </div>
+              <li key={i} className="ficha">
+                <h3 id={`ficha-${i}-titulo`} className="ficha-numero">
+                  <span className="rotulo-celular">Ficha </span>
+                  {i + 1}
+                </h3>
                 <div role="group" aria-labelledby={`ficha-${i}-titulo`} className="ficha-campos">
                   <label className="campo">
-                    Pergunta
+                    <span className="rotulo-celular">Pergunta</span>
                     <textarea
                       id={`ficha-${i}-pergunta`}
                       rows={2}
@@ -377,7 +463,7 @@ function EditarContent() {
                     {mensagemDe(`ficha-${i}-pergunta`)}
                   </label>
                   <label className="campo">
-                    Resposta
+                    <span className="rotulo-celular">Resposta</span>
                     <textarea
                       id={`ficha-${i}-resposta`}
                       rows={2}
@@ -388,9 +474,34 @@ function EditarContent() {
                     {mensagemDe(`ficha-${i}-resposta`)}
                   </label>
                 </div>
+                {cards.length > 1 && (
+                  <button
+                    type="button"
+                    className="icone ficha-remover"
+                    aria-label={`Remover ficha ${i + 1}`}
+                    title={`Remover ficha ${i + 1}`}
+                    onClick={() => removeCard(i)}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path
+                        d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </button>
+                )}
               </li>
             ))}
           </ol>
+
+          {/* Depois da última ficha: quem preenche em sequência chega nele com um Tab */}
+          <button type="button" className="secundario adicionar" onClick={addCard}>
+            Adicionar ficha
+          </button>
         </section>
 
         <div className="barra-salvar">
@@ -412,7 +523,8 @@ function EditarContent() {
           <label className="campo">
             Lista de fichas
             <span className="dica" id="colar-dica">
-              Uma ficha por linha: pergunta; resposta. Duas colunas copiadas de uma planilha também funcionam.
+              Uma ficha por linha: pergunta; resposta. Duas colunas copiadas de uma planilha também funcionam, e o
+              conteúdo de um arquivo JSON exportado pelo CardVoz também.
             </span>
             <textarea
               rows={8}

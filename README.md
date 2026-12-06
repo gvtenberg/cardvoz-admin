@@ -5,7 +5,9 @@ Painel da equipe do [CardVoz](https://github.com/gvtenberg/cardvoz) para:
 - ver os números gerais (usuários, baralhos, fichas, sessões de estudo) e de estudo (acertos e erros, fichas para revisar agora, quem estudou na semana, e-mails confirmados);
 - gerenciar usuários: ver quem entra com senha ou Google, dar e tirar o acesso de admin, excluir contas;
 - criar, editar e excluir **baralhos compartilhados**, que aparecem em "Baralhos prontos" no CardVoz. Cada pessoa adiciona uma cópia aos próprios baralhos; mudar ou excluir o compartilhado não altera as cópias já feitas.
-  No editor, "Idioma das perguntas" e "Idioma das respostas" (ex.: um baralho de inglês) fazem o leitor de tela de quem copiar pronunciar no idioma certo. "Colar várias fichas" aceita uma lista (uma ficha por linha, `pergunta; resposta`) ou duas colunas copiadas de uma planilha.
+  No editor, "Idioma das perguntas" e "Idioma das respostas" (ex.: um baralho de inglês) fazem o leitor de tela de quem copiar pronunciar no idioma certo. "Colar várias fichas" aceita uma lista (uma ficha por linha, `pergunta; resposta`), duas colunas copiadas de uma planilha ou o conteúdo de um arquivo JSON exportado pelo site do CardVoz. O que foi escrito e não salvo volta ao reabrir o editor na mesma aba (rascunho), e remover uma ficha com texto pede confirmação. A lista de usuários mostra quem ainda não confirmou o e-mail (é o que impede entrar com o Google num e-mail que já tem senha).
+
+O visual é próprio do painel (não segue o do site): denso, para usar no computador, com menu lateral que vira o botão "Menu" no celular e tema escuro conforme o aparelho.
 
 É um site estático em Next.js (pasta `out/`) que chama a [cardvoz-api](https://github.com/fiuzaheitor/cardvoz-api) pelo navegador, nas rotas `/api/admin/*`.
 
@@ -48,7 +50,9 @@ src/
 │   ├── layout.tsx            # Página base com o Painel (cabeçalho e proteção)
 │   ├── Painel.tsx            # Menu lateral (no celular, botão "Menu") e sessão de admin; sem ela, manda para /entrar/
 │   ├── ErroCarregar.tsx      # Erro ao carregar com "Tentar de novo"
-│   ├── Confirmar.tsx         # Confirmação em <dialog> (excluir, admin, sair sem salvar)
+│   ├── Confirmar.tsx         # Confirmação em <dialog> (excluir, admin, sair sem salvar, remover ficha)
+│   ├── Logo.tsx              # Marca do CardVoz
+│   ├── globals.css           # Todo o estilo: variáveis de cor e medida (claro e escuro) no topo
 │   ├── page.tsx              # /            Números gerais
 │   ├── entrar/               # /entrar/     Login (e-mail e senha, Google ou passe vindo do site)
 │   ├── usuarios/             # /usuarios/   Contas, admin e exclusão
@@ -57,5 +61,6 @@ src/
     ├── api.ts                # Sessão (token em memória, renovação no 401) e chamadas à API
     ├── google.ts             # Entrar com Google (authorization code + PKCE)
     ├── texto.ts              # plural() e mensagemDeErro()
-    └── colarFichas.mjs       # Leitor de "Colar várias fichas" (npm test)
+    ├── aviso.ts              # Aviso mostrado na página seguinte ("... salvo, com 12 fichas.")
+    └── colarFichas.mjs       # Leitor de "Colar várias fichas": lista, planilha ou JSON do site (npm test)
 ```
